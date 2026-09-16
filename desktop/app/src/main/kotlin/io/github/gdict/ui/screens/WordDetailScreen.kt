@@ -134,19 +134,10 @@ fun WordDetailScreen(
         }
     }
 
-    val isPronunciationDict = definition.contains("cepd18.css", ignoreCase = true) ||
-            (definition.contains("<prongrp", ignoreCase = true) &&
-                    (definition.contains("uk_sound.png", ignoreCase = true) ||
-                            definition.contains("us_sound.png", ignoreCase = true)))
-
-    val isCollinsDict = (dictionaryName.contains("collins", ignoreCase = true) ||
-            dictionaryName.contains("柯林斯", ignoreCase = true)) &&
-            isCollinsEntry(definition)
-
     log.i(
         "WordDetailScreen",
         "word='$word', defLength=${definition.length}, dictName='$dictionaryName', " +
-                "cssLength=${css.length}, isPronunciation=$isPronunciationDict, isCollins=$isCollinsDict"
+                "cssLength=${css.length}, renderer=dictionary-native"
     )
 
     LaunchedEffect(detailZoom) {
@@ -187,38 +178,7 @@ fun WordDetailScreen(
             .background(bgGradient)
             .acrylicAmbientBackground(darkMode, screenWidthPx, screenHeightPx)
     ) {
-        when {
-            isPronunciationDict -> PronunciationDetailContent(
-                word = word,
-                definition = definition,
-                css = css,
-                dictionaryName = dictionaryName,
-                isBookmarked = isBookmarked,
-                darkMode = darkMode,
-                dictionaryRepository = dictionaryRepository,
-                onBack = onBack,
-                onToggleBookmark = onToggleBookmark,
-                onEntryClick = onEntryClick,
-                webViewVisible = webViewVisible,
-                playAudio = playPronunciationAudio
-            )
-
-            isCollinsDict -> CollinsDetailContent(
-                word = word,
-                definition = definition,
-                css = css,
-                dictionaryName = dictionaryName,
-                isBookmarked = isBookmarked,
-                darkMode = darkMode,
-                dictionaryRepository = dictionaryRepository,
-                onBack = onBack,
-                onToggleBookmark = onToggleBookmark,
-                onEntryClick = onEntryClick,
-                webViewVisible = webViewVisible,
-                playAudio = playPronunciationAudio
-            )
-
-            else -> RegularDetailContent(
+        RegularDetailContent(
                 word = word,
                 definition = definition,
                 css = css,
@@ -231,9 +191,9 @@ fun WordDetailScreen(
                 onBack = onBack,
                 onToggleBookmark = onToggleBookmark,
                 onEntryClick = onEntryClick,
+                onPlayAudio = { path -> playPronunciationAudio(path, word) },
                 webViewVisible = webViewVisible
-            )
-        }
+        )
     }
 }
 
@@ -251,6 +211,7 @@ private fun RegularDetailContent(
     onBack: () -> Unit,
     onToggleBookmark: () -> Unit,
     onEntryClick: (String) -> Unit,
+    onPlayAudio: (String) -> Unit,
     webViewVisible: Boolean
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -426,6 +387,7 @@ private fun RegularDetailContent(
                     detailZoom = detailZoom,
                     onZoomChange = { settingsViewModel.setDetailZoom(it) },
                     onEntryClick = onEntryClick,
+                    onPlayAudio = onPlayAudio,
                     webViewVisible = webViewVisible
                 )
 

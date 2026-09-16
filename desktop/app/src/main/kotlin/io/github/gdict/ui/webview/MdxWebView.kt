@@ -72,6 +72,19 @@ fun preCreateBrowserPanel() {
 
 fun isCefInitialized(): Boolean = synchronized(cefLock) { cefInitialized }
 
+private fun findBundledJcefDir(appDir: File, resourcesDir: File?): File? {
+    val parentDir = appDir.parentFile
+    return listOfNotNull(
+        resourcesDir?.let { File(it, "jcef-bundle") },
+        File(appDir, "jcef-bundle"),
+        File(appDir, "resources${File.separator}jcef-bundle"),
+        File(appDir, "app${File.separator}resources${File.separator}jcef-bundle"),
+        parentDir?.let { File(it, "app${File.separator}resources${File.separator}jcef-bundle") }
+    )
+        .distinctBy { it.absoluteFile.normalize().path }
+        .firstOrNull { File(it, "install.lock").isFile }
+}
+
 private fun ensureCefInitialized(): Boolean {
     synchronized(cefLock) {
         if (cefInitialized && cefApp != null && cefClient != null) return true
@@ -81,10 +94,16 @@ private fun ensureCefInitialized(): Boolean {
 
             val appDir = File(System.getProperty("compose.application.app.dir")
                 ?: System.getProperty("user.dir"))
-            val bundledJcef = File(appDir, "jcef-bundle")
+            val resourcesDir = System.getProperty("compose.application.resources.dir")?.let(::File)
+            val bundledJcef = findBundledJcefDir(appDir, resourcesDir)
             val userJcefDir = File(System.getProperty("user.home"), ".gdict${File.separator}jcef-bundle")
 
-            val jcefDir = if (bundledJcef.exists() && File(bundledJcef, "install.lock").exists()) {
+            log.i(
+                "MdxWebView",
+                "JCEF lookup: appDir=$appDir, resourcesDir=${resourcesDir ?: "<unset>"}"
+            )
+
+            val jcefDir = if (bundledJcef != null) {
                 log.i("MdxWebView", "Using bundled JCEF: $bundledJcef")
                 bundledJcef
             } else if (File(userJcefDir, "install.lock").exists()) {
@@ -415,7 +434,7 @@ private object GlobalBrowserManager {
             if (!ensureCefInitialized()) {
                 log.e("MdxWebView", "GlobalBrowserManager: JCEF init failed")
                 val ep = JPanel(BorderLayout())
-                ep.background = java.awt.Color(0xF5, 0xF5, 0xF5)
+                ep.background = java.awt.Color(0xF7, 0xFA, 0xFE)
                 errorPanel = ep
                 val errorLabel = JLabel("Browser engine failed to initialize.")
                 errorLabel.horizontalAlignment = SwingConstants.CENTER
@@ -528,9 +547,9 @@ private object GlobalBrowserManager {
             messageRouter = router
 
             val p = JPanel(BorderLayout())
-            p.background = java.awt.Color(0xF5, 0xF5, 0xF5)
+            p.background = java.awt.Color(0xF7, 0xFA, 0xFE)
             val bc = cefBrowser.uiComponent
-            bc.background = java.awt.Color(0xF5, 0xF5, 0xF5)
+            bc.background = java.awt.Color(0xF7, 0xFA, 0xFE)
             browserComponent = bc
             p.add(bc, BorderLayout.CENTER)
             panel = p
@@ -610,28 +629,11 @@ private object GlobalBrowserManager {
     }
 
     /**
-     * Toggle the in-page theme by calling the JS setTheme helper. Cheaper
-     * than rebuilding the entire HTML on a dark-mode change. The helper also
-     * runs fixInlineStyles() so inline white-on-black CSS gets cleaned up.
-     */
-    fun setThemeInBrowser(dark: Boolean) {
-        val b = browser ?: return
-        val flag = if (dark) "true" else "false"
-        SwingUtilities.invokeLater {
-            try {
-                b.executeJavaScript("setTheme($flag); fixInlineStyles();", "gdict_theme", 0)
-            } catch (e: Throwable) {
-                log.e("MdxWebView", "setThemeInBrowser failed: ${e.message}")
-            }
-        }
-    }
-
-    /**
      * Update the AWT panel/browser component backgrounds so transparent HTML
      * regions show a dark color instead of the hardcoded light gray.
      */
     fun updatePanelTheme(dark: Boolean) {
-        val bgColor = if (dark) java.awt.Color(0x1F, 0x1F, 0x1F) else java.awt.Color(0xF5, 0xF5, 0xF5)
+        val bgColor = if (dark) java.awt.Color(0x1F, 0x1F, 0x1F) else java.awt.Color(0xF7, 0xFA, 0xFE)
         SwingUtilities.invokeLater {
             try {
                 panel?.background = bgColor
@@ -678,7 +680,7 @@ fun MdxWebView(
         }
     }
 
-    LaunchedEffect(definition, css) {
+    LaunchedEffect(definition, css, darkMode) {
         if (definition.isEmpty()) return@LaunchedEffect
 
         if (!GlobalBrowserManager.isBrowserReady()) {
@@ -690,7 +692,11 @@ fun MdxWebView(
         }
 
         val started = System.nanoTime()
-        val rawHtml = HtmlContentBuilder.build(definition, css, darkMode)
+        val rawHtml = HtmlContentBuilder.build(
+            definition,
+            css,
+            pageBackgroundColor = if (darkMode) null else "#F7FAFE"
+        )
 
         val withBridge = rawHtml.replace("</body>", "$BRIDGE_JS\n</body>")
         val finalHtml = preprocessHtmlImages(withBridge)
@@ -703,17 +709,8 @@ fun MdxWebView(
         }
     }
 
-    // Theme toggle is independent of the content; calling JS is much cheaper
-    // than rebuilding and reloading the entire HTML.
     LaunchedEffect(darkMode) {
         GlobalBrowserManager.updatePanelTheme(darkMode)
-        if (definition.isEmpty()) return@LaunchedEffect
-        if (!GlobalBrowserManager.isBrowserReady()) {
-            while (!GlobalBrowserManager.isBrowserReady()) {
-                delay(100)
-            }
-        }
-        GlobalBrowserManager.setThemeInBrowser(darkMode)
     }
 
     SwingPanel(

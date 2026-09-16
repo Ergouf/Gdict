@@ -49,7 +49,6 @@ fun MdxWebView(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val currentDarkMode by rememberUpdatedState(darkMode)
     val currentDef by rememberUpdatedState(definition)
     val currentCss by rememberUpdatedState(css)
     val currentOnEntryClick by rememberUpdatedState(onEntryClick)
@@ -69,18 +68,13 @@ fun MdxWebView(
                 settings.useWideViewPort = true
                 settings.domStorageEnabled = true
                 settings.blockNetworkLoads = true
-                setBackgroundColor(0x00000000)
+                setBackgroundColor(android.graphics.Color.rgb(0xF7, 0xFA, 0xFE))
                 isVerticalScrollBarEnabled = false
                 isHorizontalScrollBarEnabled = false
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    settings.isAlgorithmicDarkeningAllowed = true
+                    settings.isAlgorithmicDarkeningAllowed = false
                 }
                 webViewClient = object : WebViewClient() {
-                    override fun onPageFinished(view: WebView?, url: String?) {
-                        super.onPageFinished(view, url)
-                        view?.evaluateJavascript("setTheme($currentDarkMode);fixInlineStyles();", null)
-                    }
-
                     override fun shouldOverrideUrlLoading(
                         view: WebView?,
                         request: WebResourceRequest?
@@ -198,7 +192,12 @@ fun MdxWebView(
             if (webView.settings.textZoom != textZoomPercent) {
                 webView.settings.textZoom = textZoomPercent
             }
-            val htmlContent = HtmlContentBuilder.build(currentDef, currentCss, resourcePrefix = "")
+            val htmlContent = HtmlContentBuilder.build(
+                currentDef,
+                currentCss,
+                resourcePrefix = "",
+                pageBackgroundColor = "#F7FAFE"
+            )
             val tag = webView.getTag(R.id.tag_webview_content) as? String
             if (tag != htmlContent) {
                 webView.setTag(R.id.tag_webview_content, htmlContent)

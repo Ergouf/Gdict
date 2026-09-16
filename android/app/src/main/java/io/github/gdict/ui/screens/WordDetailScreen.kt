@@ -78,12 +78,6 @@ fun WordDetailScreen(
     settingsViewModel: SettingsViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
 ) {
     val darkMode by settingsViewModel.darkMode.collectAsStateWithLifecycle(initialValue = false)
-    val isPronunciationDict = definition.contains("cepd18.css", ignoreCase = true) ||
-        (definition.contains("<prongrp", ignoreCase = true) &&
-            (definition.contains("uk_sound.png", ignoreCase = true) || definition.contains("us_sound.png", ignoreCase = true)))
-    val isCollinsDict = (dictionaryName.contains("collins", ignoreCase = true) || dictionaryName.contains("柯林斯", ignoreCase = true)) &&
-        isCollinsEntry(definition)
-
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
@@ -126,21 +120,6 @@ fun WordDetailScreen(
                 if (ttsReady) tts?.speak(fallbackWord, TextToSpeech.QUEUE_FLUSH, null, "gdict_${System.currentTimeMillis()}")
             }
         }
-    }
-
-    if (isPronunciationDict) {
-        PronunciationDetailContent(
-            word, definition, css, isBookmarked, darkMode, dictionaryRepository,
-            onBack, onToggleBookmark, onEntryClick, {}, playAudio
-        )
-        return
-    }
-    if (isCollinsDict) {
-        CollinsDetailContent(
-            word, definition, css, dictionaryName, isBookmarked, darkMode, dictionaryRepository,
-            onBack, onToggleBookmark, onEntryClick, {}, playAudio
-        )
-        return
     }
 
     var selectedTab by remember { mutableStateOf(0) }
@@ -235,7 +214,7 @@ fun WordDetailScreen(
             Spacer(Modifier.height(12.dp))
 
             when (selectedTab) {
-                0 -> ContentSurface(darkMode) {
+                0 -> ContentSurface(darkMode, lightColor = GdictColors.DefinitionSurface) {
                     Text("Definitions", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = secondary)
                     Spacer(Modifier.height(10.dp))
                     MdxWebView(
@@ -270,8 +249,12 @@ fun WordDetailScreen(
 }
 
 @Composable
-private fun ContentSurface(darkMode: Boolean, content: @Composable ColumnScope.() -> Unit) {
-    val surface = if (darkMode) GdictColors.DarkSurface else GdictColors.Surface
+private fun ContentSurface(
+    darkMode: Boolean,
+    lightColor: androidx.compose.ui.graphics.Color = GdictColors.Surface,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val surface = if (darkMode) GdictColors.DarkSurface else lightColor
     val outline = if (darkMode) GdictColors.DarkOutlineVariant else GdictColors.OutlineVariant
     Surface(
         modifier = Modifier.fillMaxWidth(),

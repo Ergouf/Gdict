@@ -38,6 +38,7 @@ object GdictColors {
     // Content surfaces — intentionally neutral
     val Background = Color(0xFFF2F2F7)
     val Surface = Color(0xFFFFFFFF)
+    val DefinitionSurface = Color(0xFFF7FAFE)
     val SurfaceVariant = Color(0xFFF2F2F7)
     val OnBackground = Color(0xFF1C1C1E)
     val OnSurface = Color(0xFF1C1C1E)
